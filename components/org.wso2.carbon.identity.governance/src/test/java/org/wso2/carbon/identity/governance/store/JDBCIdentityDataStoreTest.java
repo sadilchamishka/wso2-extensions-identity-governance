@@ -40,6 +40,7 @@ import org.wso2.carbon.user.core.UserRealm;
 import org.wso2.carbon.user.core.UserStoreException;
 import org.wso2.carbon.user.core.UserStoreManager;
 import org.wso2.carbon.user.core.common.AbstractUserStoreManager;
+import org.wso2.carbon.user.core.common.User;
 import org.wso2.carbon.user.core.model.Condition;
 import org.wso2.carbon.user.core.model.ExpressionCondition;
 import org.wso2.carbon.user.core.model.ExpressionOperation;
@@ -53,6 +54,7 @@ import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -60,6 +62,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -469,8 +472,11 @@ public class JDBCIdentityDataStoreTest {
             assertTrue(result.contains(allUsernames.get(allUsernames.size() - 1)),
                     "Result should include users listed after the first MaxUserNameListLength users.");
             verifyUserStoreOnlyUserIncluded(result);
-            verify(realmUserStoreManager, times(1)).getUserList(any(Condition.class), eq("DEFAULT"), anyString(),
-                    eq(Integer.MAX_VALUE), eq(0), any(), any());
+            verify(realmUserStoreManager, times(1)).getUserListWithID(any(Condition.class), eq("DEFAULT"),
+                    anyString(), eq(Integer.MAX_VALUE), eq(0), any(), any());
+            // The username-only listing resolves the user ID of every listed user one query at a time.
+            verify(realmUserStoreManager, never()).getUserList(any(Condition.class), anyString(), anyString(),
+                    anyInt(), anyInt(), any(), any());
         } finally {
             IdentityMgtServiceDataHolder.getInstance().setRealmService(previousRealmService);
         }
@@ -499,8 +505,8 @@ public class JDBCIdentityDataStoreTest {
 
         RealmService previousRealmService = setUpUserStore(getUsernamesBeyondMaxUserListLength());
         try {
-            when(realmUserStoreManager.getUserList(any(Condition.class), anyString(), anyString(), anyInt(),
-                    anyInt(), any(), any())).thenReturn(new String[0]);
+            when(realmUserStoreManager.getUserListWithID(any(Condition.class), anyString(), anyString(), anyInt(),
+                    anyInt(), any(), any())).thenReturn(new ArrayList<>());
 
             List<String> result = jdbcIdentityDataStore.getUserNamesByClaimURINotEqualValue(null,
                     ACCOUNT_STATE_CLAIM_URI, ACCOUNT_STATE_CLAIM_VALUE, userStoreManager);
@@ -517,7 +523,7 @@ public class JDBCIdentityDataStoreTest {
 
         RealmService previousRealmService = setUpUserStore(getUsernamesBeyondMaxUserListLength());
         try {
-            when(realmUserStoreManager.getUserList(any(Condition.class), anyString(), anyString(), anyInt(),
+            when(realmUserStoreManager.getUserListWithID(any(Condition.class), anyString(), anyString(), anyInt(),
                     anyInt(), any(), any())).thenThrow(new NotImplementedException("Not implemented."));
 
             List<String> result = jdbcIdentityDataStore.getUserNamesByClaimURINotEqualValue(null,
@@ -544,7 +550,7 @@ public class JDBCIdentityDataStoreTest {
 
     /**
      * Mocks a user store holding the given users. Like the real user store, listUsers(filter, -1) returns only the
-     * first MaxUserNameListLength users, while the realm's conditional listing returns all of them.
+     * first MaxUserNameListLength users, while the realm's conditional listing with IDs returns all of them.
      *
      * @param usernames Domain-qualified usernames in the user store.
      * @return The realm service that was set before, to be restored by the caller.
@@ -554,12 +560,16 @@ public class JDBCIdentityDataStoreTest {
         when(userStoreManager.listUsers(anyString(), any(Integer.class)))
                 .thenReturn(usernames.subList(0, MAX_USER_LIST_LENGTH).toArray(new String[0]));
 
-        // The user store returns usernames without the domain.
-        String[] usernamesWithoutDomain = usernames.stream()
-                .map(username -> username.substring(username.indexOf('/') + 1)).toArray(String[]::new);
+        // The user store returns users whose usernames carry no domain.
+        List<User> usersWithoutDomain = new ArrayList<>();
+        for (String username : usernames) {
+            String usernameWithoutDomain = username.substring(username.indexOf('/') + 1);
+            usersWithoutDomain.add(new User(UUID.randomUUID().toString(), usernameWithoutDomain,
+                    usernameWithoutDomain));
+        }
         realmUserStoreManager = mock(AbstractUserStoreManager.class);
-        when(realmUserStoreManager.getUserList(any(Condition.class), anyString(), anyString(), anyInt(), anyInt(),
-                any(), any())).thenReturn(usernamesWithoutDomain);
+        when(realmUserStoreManager.getUserListWithID(any(Condition.class), anyString(), anyString(), anyInt(),
+                anyInt(), any(), any())).thenReturn(usersWithoutDomain);
 
         UserRealm userRealm = mock(UserRealm.class);
         when(userRealm.getUserStoreManager()).thenReturn(realmUserStoreManager);
