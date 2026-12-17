@@ -31,7 +31,6 @@ import org.wso2.carbon.user.api.UserStoreManager;
 import org.wso2.carbon.user.core.NotImplementedException;
 import org.wso2.carbon.user.core.UserCoreConstants;
 import org.wso2.carbon.user.core.common.AbstractUserStoreManager;
-import org.wso2.carbon.user.core.common.User;
 import org.wso2.carbon.user.core.model.Condition;
 import org.wso2.carbon.user.core.model.ExpressionAttribute;
 import org.wso2.carbon.user.core.model.ExpressionCondition;
@@ -831,12 +830,11 @@ public class JDBCIdentityDataStore extends InMemoryIdentityDataStore {
                 ExpressionCondition expressionCondition = new ExpressionCondition(ExpressionOperation.SW.toString(),
                         ExpressionAttribute.USERNAME.toString(), "");
                 try {
-                    // getUserList looks up the user ID of each listed user with a separate query.
-                    List<User> userList = ((AbstractUserStoreManager) realmUserStoreManager).getUserListWithID(
-                            expressionCondition, domain, UserCoreConstants.DEFAULT_PROFILE, Integer.MAX_VALUE, 0,
-                            null, null);
-                    if (userList != null && !userList.isEmpty()) {
-                        return userList.stream().map(User::getUsername).collect(Collectors.toList());
+                    // Listing users makes database queries for each listed user.
+                    List<String> usernameList = ((AbstractUserStoreManager) realmUserStoreManager).getUsernameList(
+                            expressionCondition, domain, UserCoreConstants.DEFAULT_PROFILE, Integer.MAX_VALUE, 0);
+                    if (usernameList != null && !usernameList.isEmpty()) {
+                        return usernameList;
                     }
                 } catch (NotImplementedException e) {
                     if (log.isDebugEnabled()) {
