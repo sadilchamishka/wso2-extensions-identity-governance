@@ -831,10 +831,7 @@ public class JDBCIdentityDataStore extends InMemoryIdentityDataStore {
                 ExpressionCondition expressionCondition = new ExpressionCondition(ExpressionOperation.SW.toString(),
                         ExpressionAttribute.USERNAME.toString(), "");
                 try {
-                    /*
-                     * List with IDs: the username-only variant runs a per-username user ID lookup in its post
-                     * listeners, which costs one database query per user in the store.
-                     */
+                    // getUserList looks up the user ID of each listed user with a separate query.
                     List<User> userList = ((AbstractUserStoreManager) realmUserStoreManager).getUserListWithID(
                             expressionCondition, domain, UserCoreConstants.DEFAULT_PROFILE, Integer.MAX_VALUE, 0,
                             null, null);

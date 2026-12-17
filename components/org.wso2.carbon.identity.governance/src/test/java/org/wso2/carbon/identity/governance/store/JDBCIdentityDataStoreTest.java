@@ -474,7 +474,6 @@ public class JDBCIdentityDataStoreTest {
             verifyUserStoreOnlyUserIncluded(result);
             verify(realmUserStoreManager, times(1)).getUserListWithID(any(Condition.class), eq("DEFAULT"),
                     anyString(), eq(Integer.MAX_VALUE), eq(0), any(), any());
-            // The username-only listing resolves the user ID of every listed user one query at a time.
             verify(realmUserStoreManager, never()).getUserList(any(Condition.class), anyString(), anyString(),
                     anyInt(), anyInt(), any(), any());
         } finally {
@@ -550,7 +549,7 @@ public class JDBCIdentityDataStoreTest {
 
     /**
      * Mocks a user store holding the given users. Like the real user store, listUsers(filter, -1) returns only the
-     * first MaxUserNameListLength users, while the realm's conditional listing with IDs returns all of them.
+     * first MaxUserNameListLength users, while the realm's conditional listing returns all of them.
      *
      * @param usernames Domain-qualified usernames in the user store.
      * @return The realm service that was set before, to be restored by the caller.
@@ -560,7 +559,6 @@ public class JDBCIdentityDataStoreTest {
         when(userStoreManager.listUsers(anyString(), any(Integer.class)))
                 .thenReturn(usernames.subList(0, MAX_USER_LIST_LENGTH).toArray(new String[0]));
 
-        // The user store returns users whose usernames carry no domain.
         List<User> usersWithoutDomain = new ArrayList<>();
         for (String username : usernames) {
             String usernameWithoutDomain = username.substring(username.indexOf('/') + 1);
